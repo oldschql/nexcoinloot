@@ -935,6 +935,12 @@ table.nocc .cc { display: none; }
 .ans tr.win td.votes b { color: var(--good); }
 .ans .vby { color: var(--muted); font-size: 12px; margin-left: 6px; white-space: normal; }
 .rules h3 { font: 17px/1.25 var(--font-display); margin: 8px 0 0; letter-spacing: .03em; }
+.news .ver { border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; background: var(--panel); }
+.news .ver h3 { margin: 0 0 6px; display: flex; gap: 10px; align-items: baseline; }
+.news .ver h3 .tag { font: 600 12px/1 var(--font-body, inherit); padding: 3px 8px; border-radius: 999px; background: var(--accent, #2563eb); color: #fff; }
+.news .ver ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.news .ver li { line-height: 1.45; }
+.news .more { justify-self: start; }
 .sel-l { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; flex: 0 1 360px; min-width: 0; }
 .sel-l select { flex: 1 1 auto; }
 .prio-wrap { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
@@ -1284,7 +1290,7 @@ a.wcl .ext { width: .85em; height: .85em; margin-left: 4px; vertical-align: -.1e
     <button class="tab" role="tab" id="t-logs" data-tab="logs" aria-selected="false" hidden>Logs</button>
     <button class="tab" role="tab" id="t-pflicht" data-tab="pflicht" aria-selected="false">Consumables</button>
     <button class="tab" role="tab" id="t-verwaltung" data-tab="verwaltung" aria-selected="false" hidden>Verwaltung</button>
-    <button class="tab" role="tab" id="t-regeln" data-tab="regeln" aria-selected="false">Regeln</button>
+    <button class="tab" role="tab" id="t-regeln" data-tab="regeln" aria-selected="false">Neuigkeiten</button>
   </nav>
 
   <main>
@@ -1445,32 +1451,7 @@ a.wcl .ext { width: .85em; height: .85em; margin-left: 4px; vertical-align: -.1e
     </section>
 
     <section class="panel" id="p-regeln" role="tabpanel" aria-labelledby="t-regeln" hidden>
-      <div class="rules" lang="en" id="rulesEn" hidden>
-        <h2>How NexLoot works</h2>
-        <p>A <b>loot council</b> decides who gets an item. For every item you state in game what it means to you – with a short note if you like:</p>
-        <ol class="prio" id="prioListEn"></ol>
-        <p>For every interested player, the council sees the answer and note, whether the item is on their wishlist (with their note there), how many items they got in the last 4 weeks and how often they attended. Then it votes. The master looter usually assigns the item to the majority. On a tie or without votes, the master looter decides.</p>
-        <p>The guild master and officers choose the council members in game (permission “Loot council”). The result shows up in raid chat, in the history and on this page, for example “BiS, Council 3:1”. Only officers see who voted for whom.</p>
-        <h3>Wishlist</h3>
-        <p>Everyone can put up to <b>20 items</b> on their wishlist, each with a short note if you like, for example “+50 DPS” or “BiS for tanking”. Everyone sees all lists, and the council sees your note when voting. You can change your list in game (<code>/nex wishlist</code>, shift-click items, for example from AtlasLoot) or here in the “Wishlist” tab when you are logged in with Discord. The most recent change wins.</p>
-        <p>Items you received through NexLoot or already wear show up as “has it” automatically. If you got one some other way, click “I have it”.</p>
-        <h3>Anything else</h3>
-        <p>Items nobody wants go to the disenchanter (“Disenchant” in the history). Some items are handed out automatically while looting, based on fixed rules (“Automatic”).</p>
-        <p>In game you can see everything with <code>/nex</code>. This page shows the same data. It comes from the officers' companion app.</p>
-      </div>
-      <div class="rules" id="rulesDe">
-        <h2>So funktioniert NexLoot</h2>
-        <p>Bei uns entscheidet ein <b>Loot Council</b>, wer ein Item bekommt. Zu jedem Item gibst du im Spiel an, was es für dich ist – auf Wunsch mit einer kurzen Notiz:</p>
-        <ol class="prio" id="prioList"></ol>
-        <p>Der Council sieht zu jedem Interessenten die Antwort und die Notiz, ob das Item auf seiner Wunschliste steht (mit der Notiz von dort), wie viele Items er in den letzten 4 Wochen bekommen hat und wie oft er dabei war. Dann stimmt er ab. Der Plündermeister teilt in der Regel an die Mehrheit zu. Bei Gleichstand oder ohne Stimmen entscheidet er selbst.</p>
-        <p>Wer im Council ist, legen Gildenmeister und Offiziere im Spiel fest (Recht „Loot Council“). Das Ergebnis steht im Raid-Chat, in der Historie und hier, zum Beispiel „BiS, Council 3:1“. Wer wie abgestimmt hat, sehen nur Offiziere.</p>
-        <h3>Wunschliste</h3>
-        <p>Jeder kann bis zu <b>20 Items</b> auf seine Wunschliste setzen, zu jedem auf Wunsch eine kurze Notiz, zum Beispiel „+50 DPS“ oder „BiS fürs Tanken“. Alle sehen alle Listen, der Council sieht deine Notiz beim Abstimmen. Deine Liste änderst du im Spiel (<code>/nex wishlist</code>, Items per Shift-Klick, zum Beispiel aus AtlasLoot) oder hier im Reiter „Wunschliste“, wenn du mit Discord angemeldet bist. Es gilt die zuletzt geänderte Fassung.</p>
-        <p>Bekommst du ein Item über NexLoot oder trägst du es schon, steht es automatisch als „hat es“ da. Hast du es auf anderem Weg bekommen, klick auf „habe ich“.</p>
-        <h3>Sonst noch</h3>
-        <p>Items, die niemand will, gibt der Plündermeister dem Entzauberer (in der Historie „Zum Entzaubern“). Manche Items verteilt er beim Plündern automatisch nach festen Regeln („Automatisch“).</p>
-        <p>Im Spiel siehst du alles mit <code>/nex</code>. Diese Seite zeigt denselben Stand. Er kommt über die Companion-App der Offiziere.</p>
-      </div>
+      <div class="rules news" id="newsBox" aria-live="polite"><p class="muted">Lädt …</p></div>
     </section>
   </main>
 
@@ -1827,7 +1808,8 @@ function fmtPerf(v) { return new Intl.NumberFormat(LOC, { minimumFractionDigits:
 function perfMetric(m) { return m === "hps" ? "HPS" : m === "dps" ? "DPS" : String(m || "DPS").toUpperCase(); }
 function perfTip(name, p, nolink) {
   var l = [T("Warcraft Logs: Best Perf. Avg {0} ({1})", fmtPerf(p.v), perfMetric(p.m)) + (p.md != null ? " · " + T("Median {0}", fmtPerf(p.md)) : "")];
-  if (p.am && p.av != null) l.push(p.am === "hps" ? T("Heilung (HPS): {0}", fmtPerf(p.av)) : perfMetric(p.am) + ": " + fmtPerf(p.av)); // 0.54.4
+  if (p.am && p.av != null) l.push(p.am === "hps" ? T("Heilung (HPS): {0}", fmtPerf(p.av)) : p.am === "dps" ? T("Schaden (DPS): {0}", fmtPerf(p.av)) // 0.54.4 (0.59.9: Heiler)
+    : perfMetric(p.am) + ": " + fmtPerf(p.av));
   var z = [];
   if (p.z) z.push(p.z);
   if (p.k) z.push(p.k === 1 ? T("1 Boss") : T("{0} Bosse", p.k));
@@ -1837,12 +1819,18 @@ function perfTip(name, p, nolink) {
   else l.push((p.at ? T("aktualisiert {0}", ago(p.at * 1000)) + " – " : "") + T("Klick: {0} bei Warcraft Logs ansehen", name));
   return l.join("\n");
 }
+// 0.59.9: Heiler mit der Heilung. Ältere Einträge der Datenbank (vor nexloot_warcraftlogs.sql Fassung 0.59.9) haben bei Heilern den
+// Schaden oben und die Heilung nur dazu - dann tauschen (Median und Bosse gehören zum Schaden: weglassen, bis die App neu holt).
+function perfNorm(x) {
+  if (x && x.m === "dps" && x.am === "hps" && x.av != null) return { n: x.n, v: x.av, m: "hps", md: null, k: x.k, z: x.z, b: null, am: "dps", av: x.v, at: x.at };
+  return x;
+}
 function loadPerf() {
   if (wperf.missing || wperf.loading || gated() || (wperf.at && Date.now() - wperf.at < 300000)) return;
   wperf.loading = true;
   rpc("nexloot_wcl_perf", { p_guild: G() }).then(function (d) {
     var m = {};
-    (Array.isArray(d) ? d : []).forEach(function (x) { if (x && x.n && x.v != null) m[String(x.n).trim().toLowerCase()] = x; });
+    (Array.isArray(d) ? d : []).forEach(function (x) { if (x && x.n && x.v != null) m[String(x.n).trim().toLowerCase()] = perfNorm(x); }); // (0.59.9)
     var same = JSON.stringify(m) === JSON.stringify(wperf.map);
     wperf.map = m; wperf.at = Date.now(); wperf.loading = false;
     if (!same) wperf.ver++;
@@ -2460,10 +2448,53 @@ function renderFacts() {
   $("fRaids4").textContent = r4 == null ? "–" : fmtNum.format(r4);
   $("fPrio").innerHTML = pl == null ? "–" : fmtNum.format(pl) + " <small>" + esc(T("Spieler")) + "</small>";
   $("fLast").innerHTML = last ? esc(fmtDay.format(new Date((last.start || last.sid) * 1000))) + (last.name ? " <small>" + esc(last.name) + "</small>" : "") : "–";
-  $("prioList").innerHTML = rulesPrio();
-  $("prioListEn").innerHTML = rulesPrio();
   $("guildLine").textContent = T("Gilde {0} · Loot, Raids und Sessions", (CFG && CFG.guild) || (DEMO && DEMO.guild) || "Nex");
 }
+// ---------------------------------------------------------------- 0.60.0: Neuigkeiten - Changelog des Addons von GitHub
+var news = { text: null, loading: false, err: null, all: false };
+var NEWS_URL = "https://raw.githubusercontent.com/oldschql/nexloot-addon/main/CHANGELOG.txt";
+function newsOpen() {
+  if (news.text != null || news.loading) { renderNews(); return; }
+  news.loading = true; renderNews();
+  var url = (CFG && CFG.changelogUrl) || NEWS_URL;
+  fetch(url + (url.indexOf("?") < 0 ? "?t=" : "&t=") + Math.floor(Date.now() / 300000), { cache: "no-cache" })
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+    .then(function (t) { news.text = t; news.err = null; })
+    .catch(function (e) { news.err = String((e && e.message) || e); })
+    .then(function () { news.loading = false; renderNews(); });
+}
+// "0.62.2" auf eigener Zeile = Version; "  * " = Punkt; eingerückt weiter = Fortsetzung
+function parseNews(t) {
+  var out = [], cur = null, item = null;
+  String(t || "").replace(/\r/g, "").split("\n").forEach(function (ln) {
+    var v = /^(\d+\.\d+(?:\.\d+)?)\s*$/.exec(ln);
+    if (v) { cur = { v: v[1], items: [] }; out.push(cur); item = null; return; }
+    if (!cur) return;
+    var m = /^\s*\*\s+(.*)$/.exec(ln);
+    if (m) { item = m[1].trim(); cur.items.push(item); return; }
+    if (/^\s{2,}\S/.test(ln) && cur.items.length) cur.items[cur.items.length - 1] += " " + ln.trim();
+  });
+  return out.filter(function (x) { return x.items.length; });
+}
+function renderNews() {
+  var box = $("newsBox"); if (!box) return;
+  if (news.loading) { box.innerHTML = '<p class="muted">' + esc(T("Lädt …")) + "</p>"; return; }
+  var link = '<a href="https://github.com/oldschql/nexloot-addon/blob/main/CHANGELOG.txt" target="_blank" rel="noopener">' + esc(T("Changelog auf GitHub")) + "</a>";
+  if (news.err) { box.innerHTML = "<p>" + esc(T("Die Neuigkeiten sind gerade nicht erreichbar ({0}).", news.err)) + " " + link + "</p>"; return; }
+  var list = parseNews(news.text);
+  if (!list.length) { box.innerHTML = "<p>" + esc(T("Noch keine Neuigkeiten.")) + " " + link + "</p>"; return; }
+  var show = news.all ? list : list.slice(0, 6);
+  box.innerHTML = "<h2>" + esc(T("Neu im Addon")) + "</h2>" +
+    '<p class="muted">' + esc(T("Was sich mit jedem Update von NexLoot geändert hat – das neueste oben.")) + "</p>" +
+    show.map(function (x, i) {
+      return '<section class="ver"><h3>' + esc(T("Version {0}", x.v)) + (i === 0 ? ' <span class="tag">' + esc(T("aktuell")) + "</span>" : "") + "</h3><ul>" +
+        x.items.map(function (it) { return "<li>" + esc(it) + "</li>"; }).join("") + "</ul></section>";
+    }).join("") +
+    (list.length > show.length ? '<button type="button" class="btn more" id="newsMore">' + esc(T("Ältere Versionen ({0})", list.length - show.length)) + "</button>" : "") +
+    "<p>" + link + "</p>";
+  var mb = $("newsMore"); if (mb) mb.addEventListener("click", function () { news.all = true; renderNews(); });
+}
+Object.assign(EN, {"Neuigkeiten": "News", "Neu im Addon": "New in the addon", "Was sich mit jedem Update von NexLoot geändert hat – das neueste oben.": "What changed with each NexLoot update – newest first (in German).", "Version {0}": "Version {0}", "aktuell": "current", "Ältere Versionen ({0})": "Older versions ({0})", "Changelog auf GitHub": "Changelog on GitHub", "Die Neuigkeiten sind gerade nicht erreichbar ({0}).": "The news can't be loaded right now ({0}).", "Noch keine Neuigkeiten.": "No news yet."}); // 0.60.0
 function rulesPrio() {
   return PRIO_KEYS.filter(function (k) { return k !== "XD" || choicesOn.XD; }).map(function (k) { var c = CHOICES[k]; return "<li>" + choice(k) + (c && c.desc ? ' <span class="muted">' + esc(T(c.desc)) + "</span>" : "") + "</li>"; }).join("");
 }
@@ -2883,8 +2914,7 @@ function applyLang() {
     if (x.el) x.el.setAttribute(x.a, LANG === "en" ? EN[x.de] : x.de);
     else x.n.nodeValue = LANG === "en" ? x.de.replace(x.k, EN[x.k]) : x.de;
   });
-  $("rulesDe").hidden = LANG === "en";
-  $("rulesEn").hidden = LANG !== "en";
+  if (news.text != null) renderNews(); // 0.60.0
   Array.prototype.forEach.call(document.querySelectorAll(".lang button"), function (b) { b.setAttribute("aria-pressed", b.dataset.lang === LANG ? "true" : "false"); });
 }
 function setLang(l) {
@@ -2955,6 +2985,7 @@ function showTab(tab) {
   if (tab === "logs") wclOpen(); // 0.54
   if (tab === "raids") { loadSetups(); if (!past.loaded) loadPast(false); if (wcl && !wcl.loaded && !wcl.loading) wclLoad(false, true); }
   if (tab === "verwaltung") loadAdmin();
+  if (tab === "regeln") newsOpen(); // 0.60.0: Neuigkeiten (Changelog des Addons)
   if (tab === "prio") { if (!prioDb.map && !prioDb.loading) loadPrio(); renderPrio(); }
   if (tab === "sessions" && isOfficer() && !votes.list) loadVotes();
   if (tab === "spieler") { renderPlayer(); window.scrollTo(0, 0); }
@@ -6941,6 +6972,7 @@ Object.assign(EN, {"Zweite Rolle": "Second role", "(wer auch eine andere Rolle s
 Object.assign(EN, {"1 Boss": "1 boss"}); // 0.58.7
 Object.assign(EN, {"Nebenhand zählt nicht – laut Ausrüstung keine Waffe in der Nebenhand": "Off hand doesn't count – no weapon in the off hand according to the gear", "Immer drin": "Always in", "(z. B. Raidlead und Plündermeister – „Setup zusammenstellen“ nimmt sie bei keinem Boss raus. Spieler aus der Liste oder den Gruppen oben hierher ziehen oder unten auswählen.)": "(e.g. raid lead and master looter – “Build the setup” never takes them out at any boss. Drag players here from the list or the groups above, or pick below.)", "Noch niemand – hierher ziehen oder unten auswählen.": "Nobody yet – drag here or pick below.", "Spieler, der immer drin ist": "Player who is always in", "immer drin": "always in", "immer drin (Comp je Boss)": "always in (comp per boss)", "{0} ist schon immer drin.": "{0} is always in already.", "Höchstens {0} Spieler.": "At most {0} players."}); // 0.58.8
 Object.assign(EN, {"laut Rotation raus (Raid-Setup)": "out according to the rotation (raid setup)"}); // 0.58.9
+Object.assign(EN, {"Schaden (DPS): {0}": "Damage (DPS): {0}"}); // 0.59.9
 Object.assign(EN, {"Zählt nicht (von {0})": "Doesn't count (set by {0})", "Zählt nicht": "Doesn't count", "Klick: zählt wieder": "Click: counts again",
   "Klick: zählt nicht (z. B. „müsst nichts nehmen“)": "Click: doesn't count (e.g. “no need to use anything”)",
   "{0} zählt nicht mehr – noch einmal klicken: zählt wieder.": "{0} no longer counts – click again: counts again.", "{0} zählt wieder.": "{0} counts again.",
@@ -7281,7 +7313,6 @@ function saveSetup(status) {
 
 // ---------------------------------------------------------------- Bedienung
 applyLang();
-$("prioList").innerHTML = rulesPrio();
 Array.prototype.forEach.call(document.querySelectorAll(".lang button"), function (b) { b.addEventListener("click", function () { setLang(b.dataset.lang); }); });
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) { b.addEventListener("click", function () { showTab(b.dataset.tab); }); });
 $("qCoins").addEventListener("input", renderCoins);
