@@ -77,6 +77,9 @@ h1 { font: 30px/1.05 var(--font-display); margin: 0; letter-spacing: 0.04em; tex
 .fact .k { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .fact .v { font: 600 20px/1.3 var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fact .v small { font: 400 13px var(--font-body); color: var(--muted); }
+.plogs { display: flex; align-items: center; padding: 6px 14px; min-width: 0; } /* 0.60.1: Logs-Zahl groß */
+.plogs a { font: 700 52px/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--pc); text-decoration: none; }
+.plogs a:hover, .plogs a:focus-visible { text-decoration: underline; text-decoration-thickness: 3px; }
 @media (max-width: 720px) {
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fact:nth-child(3) { border-left: 0; }
@@ -2494,7 +2497,7 @@ function renderNews() {
     "<p>" + link + "</p>";
   var mb = $("newsMore"); if (mb) mb.addEventListener("click", function () { news.all = true; renderNews(); });
 }
-Object.assign(EN, {"Neuigkeiten": "News", "Neu im Addon": "New in the addon", "Was sich mit jedem Update von NexLoot geändert hat – das neueste oben.": "What changed with each NexLoot update – newest first (in German).", "Version {0}": "Version {0}", "aktuell": "current", "Ältere Versionen ({0})": "Older versions ({0})", "Changelog auf GitHub": "Changelog on GitHub", "Die Neuigkeiten sind gerade nicht erreichbar ({0}).": "The news can't be loaded right now ({0}).", "Noch keine Neuigkeiten.": "No news yet."}); // 0.60.0
+Object.assign(EN, {"Logs {0} – bei Warcraft Logs ansehen": "Logs {0} – view on Warcraft Logs", "Neuigkeiten": "News", "Neu im Addon": "New in the addon", "Was sich mit jedem Update von NexLoot geändert hat – das neueste oben.": "What changed with each NexLoot update – newest first (in German).", "Version {0}": "Version {0}", "aktuell": "current", "Ältere Versionen ({0})": "Older versions ({0})", "Changelog auf GitHub": "Changelog on GitHub", "Die Neuigkeiten sind gerade nicht erreichbar ({0}).": "The news can't be loaded right now ({0}).", "Noch keine Neuigkeiten.": "No news yet."}); // 0.60.0
 function rulesPrio() {
   return PRIO_KEYS.filter(function (k) { return k !== "XD" || choicesOn.XD; }).map(function (k) { var c = CHOICES[k]; return "<li>" + choice(k) + (c && c.desc ? ' <span class="muted">' + esc(T(c.desc)) + "</span>" : "") + "</li>"; }).join("");
 }
@@ -2933,11 +2936,12 @@ function renderPlayer() {
   var main = mainOf(n), olds = movedFrom(n); // Reroll: Loot des alten Charakters zählt mit
   var wins = hist.filter(function (h) { return isWin(h) && (h.name === n || (main === n && mainOf(h.name) === n)); }).sort(function (a, b) { return b.t - a.t; });
   var a4 = attBy(from), aa = attBy(0), e = prioOf(n), last = wins[0];
-  $("pName").innerHTML = armLink(n, (d.classes && d.classes[n]) || (memberOf(n) || {}).class) + wclLink(n);
+  var pp = perfOf(n), pu = wclUrl(n); // 0.60.1: mit Wertung steht die Zahl groß bei den Fakten
+  $("pName").innerHTML = armLink(n, (d.classes && d.classes[n]) || (memberOf(n) || {}).class) + (pp && pu ? "" : wclLink(n));
   function fact(k, v) { return '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>"; }
   function att(x) { var o = x.of(n); return o.tot ? pctText(o.pct) + " <small>" + esc(attTitle(o)) + "</small>" : "–"; }
   $("pFacts").innerHTML = fact(T("Items (4 Wochen)"), String(wins.filter(function (h) { return h.t >= from; }).length)) +
-    fact(T("Items gesamt"), String(wins.length)) +
+    (pp && pu ? '<div class="plogs"><a href="' + esc(pu) + '" target="_blank" rel="noopener" style="--pc:' + perfColor(pp.v) + '" title="' + esc(perfTip(n, pp)) + '" aria-label="' + esc(T("Logs {0} – bei Warcraft Logs ansehen", fmtPerf(pp.v))) + '">' + esc(fmtPerf(pp.v)) + "</a></div>" : "") +
     fact(T("Zuletzt bekommen"), last ? '<span class="vs">' + item(last.id) + "</span><small>" + esc(fmtDay.format(new Date(last.t * 1000))) + "</small>" : "–") +
     fact(T("Dabei (4 Wochen)"), att(a4)) +
     fact(T("Dabei gesamt"), att(aa)) +
