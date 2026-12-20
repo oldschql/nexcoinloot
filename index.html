@@ -655,6 +655,13 @@ dialog.dlg::backdrop { background: #000a; }
 .cp-fx-p .cp-rt { padding: 0 8px; line-height: 1.4; border-radius: 9px; opacity: .6; }
 .cp-fx-p .cp-rt[aria-pressed="true"] { opacity: 1; border-color: var(--rc); color: var(--rc); font-weight: 700; }
 .cp-fx-p .rx { padding: 0 6px; line-height: 1.3; }
+.rot-t td.rc span.rfw { position: relative; min-width: 0; padding: 0; font-size: 10px; display: inline-block; width: 18px; height: 18px; margin-left: 3px; vertical-align: middle; border-radius: 6px; background: var(--rc, transparent); color: var(--muted); opacity: .45; }
+.rot-t .rfw.nil { visibility: hidden; }
+.rot-t td.rc span.rfw.rset { color: #fff; opacity: 1; }
+.rot-t td.rc span.rfw:hover, .rot-t td.rc span.rfw:focus-within { opacity: 1; outline: 2px solid var(--accent, #6b8afd); }
+.rot-t .rfw i { display: block; font-style: normal; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; pointer-events: none; }
+.rot-t .rfw select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.rot-t tr.rot-rr td { color: var(--muted); font-weight: 600; }
 .rot-t .rf { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 6px; font-style: normal; font-size: 10px; font-weight: 700; color: #fff; background: var(--rc, #888); vertical-align: 1px; }
 .cp-fxn { margin: 4px 0 0; }
 .cp-fix { min-height: 34px; padding: 4px; border-radius: 10px; border: 1px dashed var(--line); }
@@ -6090,6 +6097,7 @@ function rotHtml(s, edit) {
   var d = s.data || {}, r = rotOf(d);
   if (!r && !edit) return "";
   var size = s.size, roster = rotRoster(d, size), mine = myChars().map(function (c) { return c.char; });
+  var specs = d.specs || {}; // 0.60.2: Rolle je Boss (Tanks / Heiler zaehlen)
   var h = '<div class="rot' + (edit ? " rot-edit" : "") + '" id="' + (edit ? "rotEdit" : "rot" + (s.id || "")) + '"><div class="gh">' + esc(T("Rotation je Boss")) +
     (r ? ' <span class="muted">' + esc(T("{0} Bosse · {1} Spieler · je Boss {2} drin", r.b.length, roster.length, size)) + "</span>" : "") + "</div>";
   if (edit) {
@@ -6135,7 +6143,9 @@ function rotHtml(s, edit) {
       var o = !!outs[i][n]; if (o) k++;
       var lbl = o ? T("Raus") : T("Drin"), cm = edit ? compCell(r, i, n, o) : null; // 0.58: ◆ Loot, ★ Vorgabe, warum
       var fv = o ? null : rotFlexOf(r, i, n), ft = fv ? "\n" + T("spielt hier {0} (zweite Rolle)", T(ROLES[fv].label)) : ""; // 0.58.6
-      return '<td class="rc">' + (edit ? '<button type="button" class="' + (o ? "out" : "in") + cm.c + '" data-rotc="' + i + '" data-n="' + esc(n) + '" title="' + esc(n + " · " + b.n + ": " + lbl + ft + (cm.t ? "\n" + cm.t : "")) + '">' + esc(lbl) + rotFlexBadge(fv) + cm.m + "</button>"
+      var can = edit && !o ? compRolesOf(specClass(n)) : [], sel = can.length > 1; // 0.60.2: Rolle von Hand
+      return '<td class="rc">' + (edit ? '<button type="button" class="' + (o ? "out" : "in") + cm.c + '" data-rotc="' + i + '" data-n="' + esc(n) + '" title="' + esc(n + " · " + b.n + ": " + lbl + ft + (cm.t ? "\n" + cm.t : "")) + '">' + esc(lbl) + (sel ? "" : rotFlexBadge(fv)) + cm.m + "</button>" +
+        (sel ? rotRoleSel(i, n, b, fv, compRole(n, specs), can) : '<span class="rfw nil" aria-hidden="true"></span>')
         : '<span class="' + (o ? "out" : "in") + '" title="' + esc(n + " · " + b.n + ": " + lbl + ft) + '">' + esc(lbl) + rotFlexBadge(fv) + "</span>") + "</td>";
     }).join("");
     return '<tr' + (mine.indexOf(n) >= 0 ? ' class="mine"' : "") + "><td>" + rotName(n) + (edit && compFixHas(n) ? ' <span class="cp-pin" title="' + esc(T("immer drin (Comp je Boss)")) + '">📌</span>' : "") + "</td>" + cells + '<td class="n">' + (k ? k + "×" : "–") + "</td></tr>";
@@ -6146,6 +6156,10 @@ function rotHtml(s, edit) {
   }).join("") + "<td></td></tr>" + (edit && editS.comp ? '<tr class="cp-sub"><td>' + esc(T("Loot")) + ' <i class="cp-lt" aria-hidden="true">◆</i></td>' + r.b.map(function (b, i) { // 0.58
     var c = compInfo(r, i); return "<td" + (c && c.x.needIn < c.x.need ? ' class="cp-warn"' : "") + ">" + (c && c.x.need ? c.x.needIn + "/" + c.x.need : "–") + "</td>"; }).join("") + "<td></td></tr>" +
     '<tr class="cp-sub"><td>' + esc(T("Wechsel")) + "</td>" + r.b.map(function (b, i) { return "<td>" + (i ? compSwaps(r, roster, i) : "–") + "</td>"; }).join("") + "<td></td></tr>" : "") +
+    (edit ? ["T", "H"].map(function (x) { // 0.60.2: Tanks / Heiler je Boss (mit zweiter Rolle)
+      return '<tr class="cp-sub rot-rr" data-rr="' + x + '"><td>' + esc(T(x === "T" ? "Tanks" : "Heiler")) + ' <i class="rf" style="--rc:' + ROLES[x].c + '" aria-hidden="true">' + esc(T(ROLES[x].label).charAt(0)) + "</i></td>" +
+        r.b.map(function (b, i) { return "<td>" + roster.filter(function (n) { return !outs[i][n] && (rotFlexOf(r, i, n) || compRole(n, specs)) === x; }).length + "</td>"; }).join("") + "<td></td></tr>";
+    }).join("") : "") +
     "</tfoot></table></div>" + (edit ? compConflicts(r) : "") + "</div>";
   return h;
 }
@@ -6466,6 +6480,24 @@ function compFlexHtml(s, roster, ru) {
 function rotFlexOf(r, i, n) {
   var b = r && r.b[i], x = b && r.fr && typeof r.fr === "object" ? r.fr[compKey(b)] : null, v = x && x[n];
   return (v === "T" || v === "H" || v === "D") && rotOut(r, i).indexOf(n) < 0 ? v : null;
+}
+// 0.60.2: Rolle bei diesem Boss von Hand (Hauptrolle oder eine andere, die die Klasse spielen kann)
+function rotRoleSel(i, n, b, fv, main, can) {
+  var lab = function (x) { return T(ROLES[x].label); };
+  var o = '<option value=""' + (fv ? "" : " selected") + ">" + esc(main ? T("Hauptrolle ({0})", lab(main)) : T("Hauptrolle")) + "</option>" +
+    can.filter(function (x) { return x !== main; }).map(function (x) { return '<option value="' + x + '"' + (fv === x ? " selected" : "") + ">" + esc(T("als {0}", lab(x))) + "</option>"; }).join("");
+  var tt = T("Rolle von {0} bei {1}", n, b.n);
+  return '<span class="rfw' + (fv ? " rset" : "") + '"' + (fv ? ' style="--rc:' + ROLES[fv].c + '"' : "") + ' title="' + esc(tt) + '"><i aria-hidden="true">' + (fv ? esc(lab(fv).charAt(0)) : "⋯") + "</i>" +
+    '<select data-rotrole="' + i + '" data-n="' + esc(n) + '" aria-label="' + esc(tt) + '">' + o + "</select></span>";
+}
+function rotSetRole(i, n, v) {
+  var r = rotEnsure(), b = r.b[i]; if (!b || !n) return;
+  sePush(T("Rolle ändern"));
+  var fr = r.fr && typeof r.fr === "object" && !Array.isArray(r.fr) ? r.fr : {}, k = compKey(b), x = fr[k] && typeof fr[k] === "object" ? fr[k] : {};
+  if (v === "T" || v === "H" || v === "D") x[n] = v; else delete x[n];
+  if (Object.keys(x).length) fr[k] = x; else delete fr[k];
+  if (Object.keys(fr).length) r.fr = fr; else delete r.fr;
+  editS.dirty = true; renderEdit();
 }
 function rotFlexBadge(v) {
   return v ? '<i class="rf" style="--rc:' + ROLES[v].c + '" aria-hidden="true">' + esc(T(ROLES[v].label).charAt(0)) + "</i>" : "";
@@ -6972,6 +7004,7 @@ Object.assign(EN, {"+ Log": "+ Log", "Log ausblenden (z. B. doppelt geloggt) –
 Object.assign(EN, {"Nur Items, die jemand im Setup noch braucht. Von Hand geht vor, dann gelernt (so hat es das Addon beim Looten gesehen, NexLoot ab 0.60), sonst die Drop-Tabelle (wowsims Forever, wie bei Wowhead).": "Only items someone in the setup still needs. Set by hand wins, then learned (as the addon saw it while looting, NexLoot 0.60 or newer), otherwise the drop table (wowsims Forever, like on Wowhead).", "laut Drop-Tabelle": "per drop table", "laut Drop-Tabelle (auch: {0})": "per drop table (also: {0})"}); // 0.58.2: Drop-Tabelle
 Object.assign(EN, {"anderer Raid: {0}": "other raid: {0}", "Set-Tokens: Helm Onyxia, Schultern Kathris, Brust The Wild King, Stiefel Tracker Stillwind (Handschuhe und Beine: noch kein Boss bekannt). Items aus einem anderen Raid zählen für diese Rotation nicht.": "Set tokens: helm Onyxia, shoulders Kathris, chest The Wild King, boots Tracker Stillwind (gloves and legs: no boss known yet). Items from another raid don't count for this rotation."}); // 0.58.4
 Object.assign(EN, {"Angemeldete einteilen": "Place signed-up players", "Wer angemeldet ist und noch nicht im Setup steht, kommt auf einen freien Platz in den Gruppen (Tanks und Heiler verteilt), sonst auf die Ersatzbank. Für die Ersatzbank Angemeldete auf die Ersatzbank. Wer schon eingeteilt ist, bleibt.": "Everyone who signed up and is not in the setup yet gets a free spot in the groups (tanks and healers spread out), otherwise the bench. Bench sign-ups go to the bench. Whoever is placed already stays.", "Die Anmeldungen sind noch nicht geladen.": "The sign-ups are not loaded yet.", "Alle Angemeldeten stehen schon im Setup.": "All signed-up players are in the setup already.", "{0} Angemeldete eingeteilt: {1} in den Gruppen, {2} auf der Ersatzbank - zum Behalten speichern oder veröffentlichen.": "{0} signed-up players placed: {1} in the groups, {2} on the bench - save or publish to keep it.", "Mehrere Charaktere passten zur Anmeldung, genommen: {0} - bitte prüfen.": "Several characters matched the sign-up, picked: {0} - please check."}); // 0.58.5
+Object.assign(EN, {"Hauptrolle ({0})": "Main role ({0})", "Hauptrolle": "Main role", "Rolle von {0} bei {1}": "Role of {0} at {1}", "Rolle ändern": "Change role"});
 Object.assign(EN, {"Zweite Rolle": "Second role", "(wer auch eine andere Rolle spielen kann – „Setup zusammenstellen“ nimmt ihn dafür, wenn Tanks oder Heiler fehlen; Tanks und Heiler, die auch Schaden machen können, kommen als Schaden rein, statt draußen zu sitzen)": "(who can also play another role – “Build the setup” uses them when tanks or healers are missing; tanks and healers who can also do damage come in as damage instead of sitting out)", "sonst {0}": "usually {0}", "kann auch:": "can also:", "(nicht in diesem Setup)": "(not in this setup)", "Noch niemand eingetragen.": "Nobody added yet.", "Spieler mit zweiter Rolle dazu": "Add a player with a second role", "+ Spieler …": "+ Player …", "In diesem Setup": "In this setup", "Weitere aus der Gilde": "More from the guild", "{0} kann laut Klasse keine andere Rolle spielen.": "{0} can't play another role (class).", "{0} (zweite Rolle)": "{0} (second role)", "spielt hier {0} (zweite Rolle)": "plays {0} here (second role)", "als {0}": "as {0}", "Zweite Rolle:": "Second role:", "(bei jedem Boss, wo er drin ist)": "(at every boss they are in)"}); // 0.58.6
 Object.assign(EN, {"1 Boss": "1 boss"}); // 0.58.7
 Object.assign(EN, {"Nebenhand zählt nicht – laut Ausrüstung keine Waffe in der Nebenhand": "Off hand doesn't count – no weapon in the off hand according to the gear", "Immer drin": "Always in", "(z. B. Raidlead und Plündermeister – „Setup zusammenstellen“ nimmt sie bei keinem Boss raus. Spieler aus der Liste oder den Gruppen oben hierher ziehen oder unten auswählen.)": "(e.g. raid lead and master looter – “Build the setup” never takes them out at any boss. Drag players here from the list or the groups above, or pick below.)", "Noch niemand – hierher ziehen oder unten auswählen.": "Nobody yet – drag here or pick below.", "Spieler, der immer drin ist": "Player who is always in", "immer drin": "always in", "immer drin (Comp je Boss)": "always in (comp per boss)", "{0} ist schon immer drin.": "{0} is always in already.", "Höchstens {0} Spieler.": "At most {0} players."}); // 0.58.8
@@ -7587,6 +7620,7 @@ document.addEventListener("change", function (ev) {
     var ra = String(t.value).split(":"), rc0 = (rotCat.list || [])[+ra[0]], rb0 = rc0 && rc0.b[+ra[1]];
     if (rb0) rotAddBoss({ e: +rb0.e, n: rb0.n });
   }
+  else if (t.matches && t.matches("select[data-rotrole]") && editS) rotSetRole(+t.getAttribute("data-rotrole"), t.getAttribute("data-n"), t.value); // 0.60.2
   else if (t.matches && t.matches("select[data-rotmap]") && editS) { // 0.57.1: nicht erkannten Boss zuordnen (Name bleibt)
     var rm = rotEnsure().b[+t.getAttribute("data-rotmap")];
     if (rm && +t.value > 0) { rm.e = +t.value; editS.dirty = true; renderEdit(); }
