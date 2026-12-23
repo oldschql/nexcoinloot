@@ -4644,7 +4644,26 @@ function dataView() {
   });
   dvC = { k: k, d: o, src: d }; return o;
 }
-function rankHidden() { var o = {}; (guild.members || []).forEach(function (m) { if (!rankShown(m)) o[m.name] = true; }); return o; } // { Name: true }
+var GR_OUT = "(nicht in der Gilde)"; // 0.60.6: Eintrag für Spieler ohne Platz in der Gildenliste (Randoms, ausgetreten)
+function grOutNames() { // Namen aus den Daten (Coins, Historie, Sessions), die nicht in der Gildenliste stehen
+  var mem = {}, out = {}, d = state.raw || {};
+  var l = guild.members || []; if (!l.length) return out; // (Gildenliste noch nicht da: niemand)
+  l.forEach(function (m) { mem[m.name] = true; });
+  function add(n) { if (typeof n === "string" && n && !mem[n]) out[n] = true; }
+  Object.keys(d.coins || {}).forEach(add); Object.keys(d.classes || {}).forEach(add);
+  (Array.isArray(d.history) ? d.history : []).forEach(function (h) { if (h) add(h.name); });
+  (Array.isArray(d.sessions) ? d.sessions : []).forEach(function (se) {
+    if (!se) return;
+    (Array.isArray(se.members) ? se.members : []).forEach(add);
+    (Array.isArray(se.items) ? se.items : []).forEach(function (it) { if (it) add(it.w); });
+  });
+  return out;
+}
+function rankHidden() { // { Name: true }
+  var o = {}; (guild.members || []).forEach(function (m) { if (!rankShown(m)) o[m.name] = true; });
+  if (gr.hide.indexOf(GR_OUT) >= 0) { var g = grOutNames(); Object.keys(g).forEach(function (n) { o[n] = true; }); }
+  return o;
+}
 function grLoad() {
   return rpc("nexloot_hidden_ranks", { p_guild: G() }).then(function (v) {
     gr.hide = v && Array.isArray(v.ranks) ? v.ranks.filter(function (x) { return typeof x === "string"; }) : []; gr.missing = false;
@@ -4659,7 +4678,8 @@ function grRanks() { // alle Ränge der Gildenliste (Reihenfolge wie im Spiel), 
     cnt[r] = (cnt[r] || 0) + 1;
     var i = m.rank_index == null ? 99 : +m.rank_index; if (idx[r] == null || i < idx[r]) idx[r] = i;
   });
-  gr.hide.concat(gr.draft || []).forEach(function (r) { if (!(r in cnt)) { cnt[r] = 0; idx[r] = 100; } });
+  gr.hide.concat(gr.draft || []).forEach(function (r) { if (!(r in cnt) && r !== GR_OUT) { cnt[r] = 0; idx[r] = 100; } });
+  if ((guild.members || []).length) { cnt[GR_OUT] = Object.keys(grOutNames()).length; idx[GR_OUT] = 1000; } // 0.60.6: immer zuletzt
   return Object.keys(cnt).sort(function (a, b) { return (idx[a] - idx[b]) || a.localeCompare(b, LOC); }).map(function (r) { return { r: r, n: cnt[r] }; });
 }
 function grInner() {
@@ -4667,7 +4687,7 @@ function grInner() {
   return '<div class="stat-head"><h2>' + esc(T("Gildenränge in der Webapp")) + '</h2></div><p class="note">' +
     esc(T("Nicht angehakte Ränge stehen nur noch in den Reitern Gilde und Berufe. Überall sonst fehlen sie: Loot-Übersicht, Historie, Sessions, Statistik und alle Auswahllisten (Setups und Rotation, Wunschliste, „Das bin ich“, Discord-Zuordnung) – für alle, die die Webapp öffnen.")) + "</p>" +
     (ranks.length ? '<div class="grl">' + ranks.map(function (x) {
-      return '<label><input type="checkbox" data-grpick="' + esc(x.r) + '"' + (cur.indexOf(x.r) < 0 ? " checked" : "") + "><span>" + esc(x.r) + "</span><small>" + fmtNum.format(x.n) + "</small></label>";
+      return '<label><input type="checkbox" data-grpick="' + esc(x.r) + '"' + (cur.indexOf(x.r) < 0 ? " checked" : "") + "><span>" + esc(x.r === GR_OUT ? T("nicht in der Gilde") : x.r) + "</span><small>" + fmtNum.format(x.n) + "</small></label>";
     }).join("") + "</div>" : '<p class="muted">' + esc(T("Noch keine Gildenliste.")) + "</p>") +
     (gr.missing ? '<p class="neg">' + esc(T("Zum Speichern in Supabase einmal nexloot_raenge.sql ausführen. Bis dahin werden alle Ränge gezeigt.")) + "</p>" : "") +
     '<div class="grf"><span class="count">' + esc(cur.length ? T("{0} ausgeblendet", cur.length) : T("alle Ränge sichtbar")) + "</span>" +
@@ -7125,6 +7145,7 @@ Object.assign(EN, {"Nur Items, die jemand im Setup noch braucht. Von Hand geht v
 Object.assign(EN, {"anderer Raid: {0}": "other raid: {0}", "Set-Tokens: Helm Onyxia, Schultern Kathris, Brust The Wild King, Stiefel Tracker Stillwind (Handschuhe und Beine: noch kein Boss bekannt). Items aus einem anderen Raid zählen für diese Rotation nicht.": "Set tokens: helm Onyxia, shoulders Kathris, chest The Wild King, boots Tracker Stillwind (gloves and legs: no boss known yet). Items from another raid don't count for this rotation."}); // 0.58.4
 Object.assign(EN, {"Angemeldete einteilen": "Place signed-up players", "Wer angemeldet ist und noch nicht im Setup steht, kommt auf einen freien Platz in den Gruppen (Tanks und Heiler verteilt), sonst auf die Ersatzbank. Für die Ersatzbank Angemeldete auf die Ersatzbank. Wer schon eingeteilt ist, bleibt.": "Everyone who signed up and is not in the setup yet gets a free spot in the groups (tanks and healers spread out), otherwise the bench. Bench sign-ups go to the bench. Whoever is placed already stays.", "Die Anmeldungen sind noch nicht geladen.": "The sign-ups are not loaded yet.", "Alle Angemeldeten stehen schon im Setup.": "All signed-up players are in the setup already.", "{0} Angemeldete eingeteilt: {1} in den Gruppen, {2} auf der Ersatzbank - zum Behalten speichern oder veröffentlichen.": "{0} signed-up players placed: {1} in the groups, {2} on the bench - save or publish to keep it.", "Mehrere Charaktere passten zur Anmeldung, genommen: {0} - bitte prüfen.": "Several characters matched the sign-up, picked: {0} - please check."}); // 0.58.5
 Object.assign(EN, {"Hauptrolle ({0})": "Main role ({0})", "Hauptrolle": "Main role", "Rolle von {0} bei {1}": "Role of {0} at {1}", "Rolle ändern": "Change role"});
+Object.assign(EN, {"nicht in der Gilde": "not in the guild"});
 Object.assign(EN, {"Gildenränge in der Webapp": "Guild ranks in the web app",
   "Nicht angehakte Ränge stehen nur noch in den Reitern Gilde und Berufe. Überall sonst fehlen sie: Loot-Übersicht, Historie, Sessions, Statistik und alle Auswahllisten (Setups und Rotation, Wunschliste, „Das bin ich“, Discord-Zuordnung) – für alle, die die Webapp öffnen.": "Unchecked ranks only appear in the Guild and Professions tabs. Everywhere else they are left out: loot overview, history, sessions, statistics and all pick lists (setups and rotation, wishlist, “This is me”, Discord linking) – for everyone who opens the web app.",
   "Noch keine Gildenliste.": "No guild roster yet.", "Zum Speichern in Supabase einmal nexloot_raenge.sql ausführen. Bis dahin werden alle Ränge gezeigt.": "To save, run nexloot_raenge.sql once in Supabase. Until then all ranks are shown.",
