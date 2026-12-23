@@ -767,6 +767,12 @@ i.cp-lt { color: var(--gold); } i.cp-lt.bad { color: #fff3b0; } i.cp-fx { color:
 .rbset img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
 .rbset .rbw { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .rbset .rbw small { color: var(--muted); font-size: 12px; }
+#grBox .grl { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
+#grBox .grl label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line, #ddd); border-radius: 999px; cursor: pointer; }
+#grBox .grl label:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
+#grBox .grl small { color: var(--muted); }
+#grBox .grf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#grBox .grf .count { margin-right: auto; }
 .rbset .rbf { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rbset .rbf .count { margin-left: auto; }
 .rbmenu .rbrow { display: flex; flex-direction: column; }
@@ -2224,7 +2230,8 @@ function renderPrioMine() {
   var wn = prioWho(), mine = myChars().map(function (c) { return c.char; }), can = canEditPrio(wn), own = mine.indexOf(wn) >= 0;
   var rest = {};
   withList.forEach(function (n) { rest[n] = 1; });
-  if (isOfficer()) (guild.members || []).forEach(function (x) { rest[x.name] = 1; });
+  if (isOfficer()) (guild.members || []).forEach(function (x) { if (rankShown(x)) rest[x.name] = 1; }); // 0.60.4: ohne ausgeblendete Ränge
+  var hidN = rankHidden(); Object.keys(rest).forEach(function (n) { if (hidN[n]) delete rest[n]; });
   if (wn) rest[wn] = 1;
   mine.forEach(function (n) { delete rest[n]; });
   var restL = Object.keys(rest).sort(function (a, b) { return a.localeCompare(b, LOC); });
@@ -2404,7 +2411,7 @@ function loadOpen() {
   loadPerf(); // 0.54.3: Best Perf. Avg (höchstens alle 5 Minuten)
   if (!CONFIGURED) {
     state.demo = true;
-    if (DEMO && !gated()) { state.data = DEMO.data; state.rev = DEMO.rev; state.updatedAt = DEMO.updated_at; state.updatedBy = DEMO.updated_by; state.fetchedAt = Date.now(); }
+    if (DEMO && !gated()) { state.raw = DEMO.data; state.data = dataView(); state.rev = DEMO.rev; state.updatedAt = DEMO.updated_at; state.updatedBy = DEMO.updated_by; state.fetchedAt = Date.now(); }
     render();
     return Promise.resolve();
   }
@@ -2415,9 +2422,9 @@ function loadOpen() {
     return r.json();
   }).then(function (rows) {
     state.error = null; state.fetchedAt = Date.now();
-    if (!rows.length) { state.data = null; render(); return; }
+    if (!rows.length) { state.raw = null; state.data = null; render(); return; }
     var row = rows[0];
-    state.data = row.data || {}; state.rev = row.rev; state.updatedAt = row.updated_at; state.updatedBy = row.updated_by;
+    state.raw = row.data || {}; state.data = dataView(); state.rev = row.rev; state.updatedAt = row.updated_at; state.updatedBy = row.updated_by;
     render();
   }).catch(function (e) { state.error = e.message || String(e); render(); });
 }
@@ -3088,6 +3095,7 @@ function loadGuild() {
     guild.twinks = gated() ? [] : (DEMO && DEMO.twinks) || []; twinMap = null; // Twinks sehen nur Mitglieder (wie nexloot_twinks)
     setRecipes(DEMO && DEMO.recipes);
     setGear(DEMO && DEMO.gear);
+    grLoad(); // 0.60.4
     return Promise.resolve();
   }
   var base = CFG.supabaseUrl.replace(/\/+$/, "") + "/rest/v1/", g = "guild=eq." + encodeURIComponent(CFG.guild || "Nex");
@@ -3130,12 +3138,13 @@ function loadGuildWith(base, g, headers) {
     });
   }).then(function (d) { setGear(d); gear.missing = false; gear.error = null; },
     function (e) { gear.missing = !!e.missing; gear.error = e.missing ? null : (e.message || String(e)); });
+  grLoad(); // 0.60.4: ausgeblendete Gildenränge
   return Promise.all([
     get("nexloot_members?" + g + "&in_guild=eq.true&select=name,level,class,rank,rank_index,online,last_seen,role,talents,spec,profs,info_at,seen_at&order=level.desc,name.asc"),
     get("nexloot_milestones?" + g + "&select=id,name,kind,value,place,class,at&order=at.desc,id.desc&limit=40"),
     rp, tw, gp
   ]).then(function (res) {
-    guild.members = res[0] || []; guild.milestones = res[1] || []; guild.error = null; guild.missing = false; renderGuild(); renderMine(); renderRaids(); renderAdmin(); renderDlg();
+    guild.members = res[0] || []; guild.milestones = res[1] || []; guild.error = null; guild.missing = false; dvApply(); renderGuild(); renderMine(); renderRaids(); renderAdmin(); renderDlg();
   }).catch(function (e) { guild.missing = !!e.missing; guild.error = e.missing ? null : (e.message || String(e)); rp.then(renderGuild); });
 }
 function fillGuildSelects(ms) {
@@ -4207,6 +4216,12 @@ function demoRpc(name, a) {
         return ok(JSON.parse(JSON.stringify(s)));
       }
       case "nexloot_raid_buffs": return ok(db.rbuffs ? JSON.parse(JSON.stringify(db.rbuffs)) : null);
+      case "nexloot_hidden_ranks": return ok(db.hranks ? { ranks: db.hranks.slice() } : null); // 0.60.4
+      case "nexloot_hidden_ranks_set": {
+        if (!off) return fail(T("nur für Offiziere"));
+        var hr = (a.p_ranks || []).filter(function (x, i, l) { return typeof x === "string" && x.trim() && l.indexOf(x) === i; });
+        db.hranks = hr; return ok({ ranks: hr.slice() });
+      }
       case "nexloot_raid_buffs_set": {
         if (!off) return fail(T("nur für Offiziere"));
         var rbi = (a.p_ids || []).filter(function (x, i, l) { return typeof x === "string" && /^[a-z0-9]{1,16}$/.test(x) && l.indexOf(x) === i; });
@@ -4337,7 +4352,7 @@ function readHeaders() {
   });
 }
 function dropData(keepGuild) { // war offen, jetzt nur für Mitglieder: nichts mehr zeigen (Gilde und Berufe auf Wunsch schon)
-  state.data = null; state.rev = null; guild.twinks = []; twinMap = null;
+  state.raw = null; state.data = null; state.rev = null; guild.twinks = []; twinMap = null;
   if (!keepGuild) { guild.members = []; guild.milestones = []; setRecipes(null); setGear(null); }
   prioDb.map = null; setups.list = []; votes.list = null;
   if (wcl) { wcl.data = null; wcl.list = []; wcl.loaded = false; wcl.who = null; } // 0.54
@@ -4494,6 +4509,7 @@ function renderMine() {
 function claimNames() {
   var have = {}, out = [];
   myChars().forEach(function (c) { have[c.char] = true; });
+  var hidN = rankHidden(); Object.keys(hidN).forEach(function (n) { have[n] = true; }); // 0.60.4: ohne ausgeblendete Ränge
   (guild.members || []).forEach(function (m) { if (!have[m.name]) { have[m.name] = true; out.push(m.name); } });
   Object.keys((state.data && state.data.coins) || {}).forEach(function (n) { if (!have[n]) { have[n] = true; out.push(n); } });
   return out.sort(function (a, b) { return a.localeCompare(b, LOC); });
@@ -4583,8 +4599,103 @@ function renderAdmin() {
     '<section class="stat-block"><div class="stat-head"><h2>' + esc(T("Ohne Discord ({0})", free.length)) + '</h2></div><p class="note">' +
     esc(T("Charaktere aus der Gildenliste, die noch niemandem gehören.")) + '</p><div class="freelist">' +
     (free.length ? free.map(function (n) { return who(n, null, true); }).join(" ") : '<span class="muted">' + esc(T("alle zugeordnet")) + "</span>") + "</div></section>" +
+    '<section class="stat-block" id="grBox">' + grInner() + "</section>" + // 0.60.4
     '<section class="stat-block" id="emoBox">' + emoInner() + "</section>");
 }
+
+// ---------------------------------------------------------------- 0.60.4: Gildenränge in der Webapp (nexloot_settings 'hidden_ranks', nexloot_raenge.sql)
+var gr = { hide: [], loaded: false, missing: false, draft: null, saving: false };
+var GR_MISSING = /nexloot_hidden_ranks|schema cache|does not exist|PGRST20/;
+function rankShown(m) { return !m || !m.rank || gr.hide.indexOf(m.rank) < 0; }
+// Daten ohne Spieler mit ausgeblendetem Rang (Loot-Übersicht, Historie, Sessions, Statistik, Spielerseite)
+var dvC = { k: null, d: null };
+function dvApply() { if (state.raw !== undefined) state.data = dataView(); } // nach Änderung der Ränge / der Gildenliste
+function dataView() {
+  var d = state.raw; if (!d || !gr.hide.length) return d;
+  var hid = rankHidden(), names = Object.keys(hid);
+  var k = (state.rev || "") + "|" + (state.fetchedAt || "") + "|" + names.join(","); if (dvC.k === k && dvC.src === d) return dvC.d;
+  var o = {}, x;
+  for (x in d) if (Object.prototype.hasOwnProperty.call(d, x)) o[x] = d[x];
+  ["coins", "classes", "joined", "moved"].forEach(function (f) {
+    if (!d[f] || typeof d[f] !== "object") return;
+    var m = {}; Object.keys(d[f]).forEach(function (n) { var v = d[f][n]; if (!hid[n] && !(f === "moved" && v && hid[v.to])) m[n] = v; }); o[f] = m;
+  });
+  if (Array.isArray(d.history)) o.history = d.history.filter(function (h) { return !(h && hid[h.name]); });
+  if (Array.isArray(d.sessions)) o.sessions = d.sessions.map(function (se) {
+    if (!se) return se;
+    var c = {}; for (var y in se) if (Object.prototype.hasOwnProperty.call(se, y)) c[y] = se[y];
+    if (Array.isArray(se.items)) c.items = se.items.filter(function (it) { return !(it && hid[it.w]); }).map(function (it) { // Antworten, Notizen, Stimmen: ohne sie
+      if (!it || typeof it !== "object") return it;
+      var ci = {}; for (var z in it) if (Object.prototype.hasOwnProperty.call(it, z)) {
+        var v = it[z];
+        if (v && typeof v === "object" && !Array.isArray(v)) { var m = {}; Object.keys(v).forEach(function (n) { if (!hid[n]) m[n] = v[n]; }); ci[z] = m; }
+        else if (Array.isArray(v) && v.every(function (q) { return typeof q === "string"; })) ci[z] = v.filter(function (n) { return !hid[n]; });
+        else ci[z] = v;
+      }
+      return ci;
+    });
+    if (Array.isArray(se.members)) c.members = se.members.filter(function (n) { return !hid[n]; });
+    return c;
+  });
+  dvC = { k: k, d: o, src: d }; return o;
+}
+function rankHidden() { var o = {}; (guild.members || []).forEach(function (m) { if (!rankShown(m)) o[m.name] = true; }); return o; } // { Name: true }
+function grLoad() {
+  return rpc("nexloot_hidden_ranks", { p_guild: G() }).then(function (v) {
+    gr.hide = v && Array.isArray(v.ranks) ? v.ranks.filter(function (x) { return typeof x === "string"; }) : []; gr.missing = false;
+  }).catch(function (e) { gr.missing = GR_MISSING.test(e.message || ""); }).then(function () {
+    gr.loaded = true; grRender();
+  });
+}
+function grRanks() { // alle Ränge der Gildenliste (Reihenfolge wie im Spiel), mit Anzahl
+  var cnt = {}, idx = {};
+  (guild.members || []).forEach(function (m) {
+    var r = m.rank || ""; if (!r) return;
+    cnt[r] = (cnt[r] || 0) + 1;
+    var i = m.rank_index == null ? 99 : +m.rank_index; if (idx[r] == null || i < idx[r]) idx[r] = i;
+  });
+  gr.hide.concat(gr.draft || []).forEach(function (r) { if (!(r in cnt)) { cnt[r] = 0; idx[r] = 100; } });
+  return Object.keys(cnt).sort(function (a, b) { return (idx[a] - idx[b]) || a.localeCompare(b, LOC); }).map(function (r) { return { r: r, n: cnt[r] }; });
+}
+function grInner() {
+  var cur = gr.draft || gr.hide, ranks = grRanks();
+  return '<div class="stat-head"><h2>' + esc(T("Gildenränge in der Webapp")) + '</h2></div><p class="note">' +
+    esc(T("Nicht angehakte Ränge stehen nur noch in den Reitern Gilde und Berufe. Überall sonst fehlen sie: Loot-Übersicht, Historie, Sessions, Statistik und alle Auswahllisten (Setups und Rotation, Wunschliste, „Das bin ich“, Discord-Zuordnung) – für alle, die die Webapp öffnen.")) + "</p>" +
+    (ranks.length ? '<div class="grl">' + ranks.map(function (x) {
+      return '<label><input type="checkbox" data-grpick="' + esc(x.r) + '"' + (cur.indexOf(x.r) < 0 ? " checked" : "") + "><span>" + esc(x.r) + "</span><small>" + fmtNum.format(x.n) + "</small></label>";
+    }).join("") + "</div>" : '<p class="muted">' + esc(T("Noch keine Gildenliste.")) + "</p>") +
+    (gr.missing ? '<p class="neg">' + esc(T("Zum Speichern in Supabase einmal nexloot_raenge.sql ausführen. Bis dahin werden alle Ränge gezeigt.")) + "</p>" : "") +
+    '<div class="grf"><span class="count">' + esc(cur.length ? T("{0} ausgeblendet", cur.length) : T("alle Ränge sichtbar")) + "</span>" +
+    (gr.draft ? '<button type="button" class="btn" data-act="gr-undo">' + esc(T("Verwerfen")) + "</button>" : "") +
+    '<button type="button" class="btn primary" data-act="gr-save"' + (gr.saving || !gr.draft ? " disabled" : "") + ">" + esc(gr.saving ? T("Speichert …") : T("Für die Gilde speichern")) + "</button></div>";
+}
+function grRender() { dvApply(); [render, renderMine, renderPrioMine, renderRaids, renderAdmin].forEach(function (f) { try { f(); } catch (e) { /* noch nicht bereit */ } }); grBox(); }
+function grBox() { var b = $("grBox"); if (b) b.innerHTML = grInner(); }
+function grSave() {
+  if (gr.saving || !gr.draft) return;
+  var list = gr.draft.slice();
+  gr.saving = true; grBox();
+  rpc("nexloot_hidden_ranks_set", { p_guild: G(), p_ranks: list }, true).then(function (v) {
+    gr.hide = v && Array.isArray(v.ranks) ? v.ranks : list; gr.draft = null; gr.missing = false;
+    flash(gr.hide.length ? T("Gespeichert: {0} ausgeblendet.", gr.hide.join(", ")) : T("Gespeichert: alle Ränge sichtbar."));
+    grRender();
+  }).catch(function (e) {
+    if (GR_MISSING.test(e.message || "")) { gr.missing = true; flash(T("Zum Speichern in Supabase einmal nexloot_raenge.sql ausführen. Bis dahin werden alle Ränge gezeigt."), true); }
+    else flash(e.message, true);
+  }).then(function () { gr.saving = false; grBox(); });
+}
+document.addEventListener("change", function (ev) {
+  var t = ev.target; if (!t || !t.matches || !t.matches("input[data-grpick]")) return;
+  var r = t.getAttribute("data-grpick"), cur = (gr.draft || gr.hide).filter(function (x) { return x !== r; });
+  if (!t.checked) cur.push(r);
+  var same = cur.length === gr.hide.length && cur.every(function (x) { return gr.hide.indexOf(x) >= 0; });
+  gr.draft = same ? null : cur; grBox();
+});
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest ? ev.target.closest("#grBox [data-act]") : null; if (!b) return;
+  var a = b.getAttribute("data-act");
+  if (a === "gr-save") grSave(); else if (a === "gr-undo") { gr.draft = null; grBox(); }
+});
 
 // ---------------------------------------------------------------- 0.52: Zugänge, Companion-Apps, nur für Mitglieder (Verwaltung)
 var acc = { data: null, error: null, missing: false, newKey: null };
@@ -4881,7 +4992,7 @@ function emoSave() {
   }).catch(function (e) { flash(/nexloot_dc_emojis_set|schema cache|does not exist|PGRST20/.test(e.message) ? T("Für die Klassen-Symbole in Supabase einmal die neue nexloot_konten.sql ausführen (siehe Anleitung).") : e.message, true); });
 }
 function claimNamesAll() {
-  var have = {}, out = [];
+  var have = rankHidden(), out = []; // 0.60.4: ohne ausgeblendete Ränge
   (guild.members || []).forEach(function (m) { if (!have[m.name]) { have[m.name] = true; out.push(m.name); } });
   Object.keys((state.data && state.data.coins) || {}).forEach(function (n) { if (!have[n]) { have[n] = true; out.push(n); } });
   return out.sort(function (a, b) { return a.localeCompare(b, LOC); });
@@ -7005,6 +7116,10 @@ Object.assign(EN, {"Nur Items, die jemand im Setup noch braucht. Von Hand geht v
 Object.assign(EN, {"anderer Raid: {0}": "other raid: {0}", "Set-Tokens: Helm Onyxia, Schultern Kathris, Brust The Wild King, Stiefel Tracker Stillwind (Handschuhe und Beine: noch kein Boss bekannt). Items aus einem anderen Raid zählen für diese Rotation nicht.": "Set tokens: helm Onyxia, shoulders Kathris, chest The Wild King, boots Tracker Stillwind (gloves and legs: no boss known yet). Items from another raid don't count for this rotation."}); // 0.58.4
 Object.assign(EN, {"Angemeldete einteilen": "Place signed-up players", "Wer angemeldet ist und noch nicht im Setup steht, kommt auf einen freien Platz in den Gruppen (Tanks und Heiler verteilt), sonst auf die Ersatzbank. Für die Ersatzbank Angemeldete auf die Ersatzbank. Wer schon eingeteilt ist, bleibt.": "Everyone who signed up and is not in the setup yet gets a free spot in the groups (tanks and healers spread out), otherwise the bench. Bench sign-ups go to the bench. Whoever is placed already stays.", "Die Anmeldungen sind noch nicht geladen.": "The sign-ups are not loaded yet.", "Alle Angemeldeten stehen schon im Setup.": "All signed-up players are in the setup already.", "{0} Angemeldete eingeteilt: {1} in den Gruppen, {2} auf der Ersatzbank - zum Behalten speichern oder veröffentlichen.": "{0} signed-up players placed: {1} in the groups, {2} on the bench - save or publish to keep it.", "Mehrere Charaktere passten zur Anmeldung, genommen: {0} - bitte prüfen.": "Several characters matched the sign-up, picked: {0} - please check."}); // 0.58.5
 Object.assign(EN, {"Hauptrolle ({0})": "Main role ({0})", "Hauptrolle": "Main role", "Rolle von {0} bei {1}": "Role of {0} at {1}", "Rolle ändern": "Change role"});
+Object.assign(EN, {"Gildenränge in der Webapp": "Guild ranks in the web app",
+  "Nicht angehakte Ränge stehen nur noch in den Reitern Gilde und Berufe. Überall sonst fehlen sie: Loot-Übersicht, Historie, Sessions, Statistik und alle Auswahllisten (Setups und Rotation, Wunschliste, „Das bin ich“, Discord-Zuordnung) – für alle, die die Webapp öffnen.": "Unchecked ranks only appear in the Guild and Professions tabs. Everywhere else they are left out: loot overview, history, sessions, statistics and all pick lists (setups and rotation, wishlist, “This is me”, Discord linking) – for everyone who opens the web app.",
+  "Noch keine Gildenliste.": "No guild roster yet.", "Zum Speichern in Supabase einmal nexloot_raenge.sql ausführen. Bis dahin werden alle Ränge gezeigt.": "To save, run nexloot_raenge.sql once in Supabase. Until then all ranks are shown.",
+  "{0} ausgeblendet": "{0} hidden", "alle Ränge sichtbar": "all ranks visible", "Verwerfen": "Discard", "Gespeichert: {0} ausgeblendet.": "Saved: {0} hidden.", "Gespeichert: alle Ränge sichtbar.": "Saved: all ranks visible."});
 Object.assign(EN, {"Zweite Rolle": "Second role", "(wer auch eine andere Rolle spielen kann – „Setup zusammenstellen“ nimmt ihn dafür, wenn Tanks oder Heiler fehlen; Tanks und Heiler, die auch Schaden machen können, kommen als Schaden rein, statt draußen zu sitzen)": "(who can also play another role – “Build the setup” uses them when tanks or healers are missing; tanks and healers who can also do damage come in as damage instead of sitting out)", "sonst {0}": "usually {0}", "kann auch:": "can also:", "(nicht in diesem Setup)": "(not in this setup)", "Noch niemand eingetragen.": "Nobody added yet.", "Spieler mit zweiter Rolle dazu": "Add a player with a second role", "+ Spieler …": "+ Player …", "In diesem Setup": "In this setup", "Weitere aus der Gilde": "More from the guild", "{0} kann laut Klasse keine andere Rolle spielen.": "{0} can't play another role (class).", "{0} (zweite Rolle)": "{0} (second role)", "spielt hier {0} (zweite Rolle)": "plays {0} here (second role)", "als {0}": "as {0}", "Zweite Rolle:": "Second role:", "(bei jedem Boss, wo er drin ist)": "(at every boss they are in)"}); // 0.58.6
 Object.assign(EN, {"1 Boss": "1 boss"}); // 0.58.7
 Object.assign(EN, {"Nebenhand zählt nicht – laut Ausrüstung keine Waffe in der Nebenhand": "Off hand doesn't count – no weapon in the off hand according to the gear", "Immer drin": "Always in", "(z. B. Raidlead und Plündermeister – „Setup zusammenstellen“ nimmt sie bei keinem Boss raus. Spieler aus der Liste oder den Gruppen oben hierher ziehen oder unten auswählen.)": "(e.g. raid lead and master looter – “Build the setup” never takes them out at any boss. Drag players here from the list or the groups above, or pick below.)", "Noch niemand – hierher ziehen oder unten auswählen.": "Nobody yet – drag here or pick below.", "Spieler, der immer drin ist": "Player who is always in", "immer drin": "always in", "immer drin (Comp je Boss)": "always in (comp per boss)", "{0} ist schon immer drin.": "{0} is always in already.", "Höchstens {0} Spieler.": "At most {0} players."}); // 0.58.8
@@ -7249,7 +7364,7 @@ function setSize(sz) {
   editS.size = sz; editS.dirty = true; renderEdit();
 }
 function poolNames() {
-  var have = {}, out = [];
+  var have = rankHidden(), out = []; // 0.60.4: ohne ausgeblendete Ränge
   (guild.members || []).forEach(function (m) { if (!have[m.name]) { have[m.name] = true; out.push(m.name); } });
   Object.keys((state.data && state.data.coins) || {}).forEach(function (n) { if (!have[n]) { have[n] = true; out.push(n); } });
   return out;
@@ -7257,7 +7372,7 @@ function poolNames() {
 // Spielerliste fuer den Planer hat sich geaendert (Gildenliste geladen, Sprache gewechselt)?
 function poolSig() {
   return LANG + "|" + (guild.members || []).map(function (m) { return m.name + ":" + m.level + ":" + (m.role || "") + ":" + (m.class || ""); }).join(",") +
-    "|" + Object.keys((state.data && state.data.coins) || {}).join(",") + "|" + wperf.ver; // 0.54.5: neue Logs-Werte
+    "|" + Object.keys((state.data && state.data.coins) || {}).join(",") + "|" + wperf.ver + "|" + gr.hide.join(","); // 0.54.5: neue Logs-Werte (0.60.4: Ränge)
 }
 function renderEdit() {
   var box = $("raidEdit"); if (!box || !editS) return;
