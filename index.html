@@ -767,6 +767,11 @@ i.cp-lt { color: var(--gold); } i.cp-lt.bad { color: #fff3b0; } i.cp-fx { color:
 .rbset img { width: 22px; height: 22px; border-radius: 4px; flex: none; }
 .rbset .rbw { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .rbset .rbw small { color: var(--muted); font-size: 12px; }
+details.vers-box > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+details.vers-box > summary::-webkit-details-marker { display: none; }
+details.vers-box > summary h2::before { content: "▸"; display: inline-block; width: 1em; color: var(--muted); transition: transform .15s; }
+details.vers-box[open] > summary h2::before { transform: rotate(90deg); }
+details.vers-box:not([open]) > summary { margin-bottom: 0; }
 #grBox .grl { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 8px 0; }
 #grBox .grl label { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line, #ddd); border-radius: 999px; cursor: pointer; }
 #grBox .grl label:has(input:not(:checked)) { opacity: .55; text-decoration: line-through; }
@@ -4744,22 +4749,26 @@ function accVersHtml(apps) {
     });
   });
   var l = Object.keys(by).map(function (n) { return by[n]; });
-  var h = '<section class="stat-block"><div class="stat-head"><h2>' + esc(T("NexLoot-Versionen")) + "</h2>";
-  if (!l.length) return h + '</div><p class="muted">' + esc(T("Noch keine gemeldet – kommt mit der Companion-App ab 1.22 (bei einem Offizier mit NexLoot ab 0.61).")) + "</p></section>";
+  var vo = false; try { vo = localStorage.getItem("nexloot-vers-open") === "1"; } catch (e) { /* egal */ } // 0.60.5: aufklappbar
+  var h = '<details class="stat-block vers-box"' + (vo ? " open" : "") + '><summary class="stat-head"><h2>' + esc(T("NexLoot-Versionen")) + "</h2>";
+  if (!l.length) return h + '</summary><p class="muted">' + esc(T("Noch keine gemeldet – kommt mit der Companion-App ab 1.22 (bei einem Offizier mit NexLoot ab 0.61).")) + "</p></details>";
   l.forEach(function (x) { if (!newest || verLt(newest, x.v)) newest = x.v; });
   var old = l.filter(function (x) { return verLt(x.v, newest); });
   l.sort(function (a, b) {
     var oa = verLt(a.v, newest) ? 0 : 1, ob = verLt(b.v, newest) ? 0 : 1;
     return (oa - ob) || (verLt(a.v, b.v) ? -1 : verLt(b.v, a.v) ? 1 : 0) || a.n.localeCompare(b.n, LOC);
   });
-  h += '<span class="muted">' + esc(old.length ? T("{0} von {1} mit älterer Version (neueste: {2})", old.length, l.length, newest) : T("alle {0} mit {1}", l.length, newest)) + "</span></div>" +
+  h += '<span class="muted">' + esc(old.length ? T("{0} von {1} mit älterer Version (neueste: {2})", old.length, l.length, newest) : T("alle {0} mit {1}", l.length, newest)) + "</span></summary>" +
     '<div class="scroll"><table class="adm vers"><thead><tr><th>' + esc(T("Spieler")) + "</th><th>" + esc(T("NexLoot")) + "</th><th>" + esc(T("zuletzt gesehen")) + "</th></tr></thead><tbody>" +
     l.map(function (x) {
       var o = verLt(x.v, newest);
       return "<tr><td>" + who(x.n, null, true) + '</td><td class="v' + (o ? " neg" : "") + '">' + esc(x.v) + (o ? " " + esc(T("(alt)")) : "") + "</td><td>" + esc(tsAgo(x.t)) + "</td></tr>";
-    }).join("") + "</tbody></table></div></section>";
+    }).join("") + "</tbody></table></div></details>";
   return h;
 }
+document.addEventListener("toggle", function (ev) { // 0.60.5: auf/zu merken
+  var t = ev.target; if (t && t.classList && t.classList.contains("vers-box")) { try { localStorage.setItem("nexloot-vers-open", t.open ? "1" : "0"); } catch (e) { /* egal */ } }
+}, true);
 function accInner() {
   if (acc.missing) return '<section class="stat-block"><div class="stat-head"><h2>' + esc(T("Zugänge und Companion-Apps")) + '</h2></div><p class="note">' +
     esc(T("Dafür einmal nexloot_zugang.sql im Supabase SQL Editor ausführen (Anleitung, Schritt 16). Dann gibt es hier eigene Zugänge pro Offizier, den Stand aller Companion-Apps und den Schalter „Webapp nur für Mitglieder“.")) + "</p></section>" + cfPubSection(); // 0.55
