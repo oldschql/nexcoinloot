@@ -1,0 +1,20 @@
+# NexLoot-Webapp: die Seite selbst liegt fertig im Hauptordner, gebaut wird nichts.
+[functions]
+  directory = "netlify/functions"
+
+# Upgrade-Sims: das Rechenprogramm und die (öffentliche) Adresse der Datenbank gehören zur Funktion
+[functions."sims"]
+  included_files = ["netlify/sims/nxsims.gz", "config.js"]
+
+# Der Ordner mit der Funktion ist nicht Teil der Seite
+[[redirects]]
+  from = "/netlify/*"
+  to = "/"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/netlify.toml"
+  to = "/"
+  status = 404
+  force = true
